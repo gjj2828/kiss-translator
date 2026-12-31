@@ -27,13 +27,13 @@ import {
 import { chatGPTPlanCall } from "../../chatgptPlan/transport";
 
 const setupURL =
-  "https://github.com/gjj2828/kiss-translator/blob/feature/chatgpt-plan-native/docs/chatgpt-plan-windows.md";
+  "https://github.com/gjj2828/kiss-translator/blob/feature/chatgpt-plan-browser-live/docs/chatgpt-plan-browser.md";
 const connectionURL =
   "https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites";
 const errors = {
-  HELPER_UNAVAILABLE: [
-    "找不到 Windows 助手。请运行安装脚本后再点“重试连接”。",
-    "Windows helper not found. Run the installer, then retry the connection.",
+  PLAN_BROWSER_ERROR: [
+    "实验版后台无法连接；检查扩展权限、网络。",
+    "Experimental browser worker unavailable. Check network and extension permissions.",
   ],
   BROWSER_OPEN_FAILED: [
     "无法打开默认浏览器。",
@@ -86,8 +86,8 @@ const errors = {
     "This model is unavailable. Refresh the model list.",
   ],
   SECURE_STORAGE: [
-    "无法打开 Windows 受保护的本地凭据。",
-    "Could not open the Windows-protected credential store.",
+    "无法打开浏览器实验版加密凭据。没有回退明文。",
+    "Could not open the encrypted browser vault. No plaintext fallback.",
   ],
 };
 
@@ -215,10 +215,16 @@ export default function ChatGPTPlan() {
       </Typography>
       <Typography variant="body2" color="text.secondary">
         {tr(
-          "使用 KISS Plan Translator 连接自己的 ChatGPT 套餐，无需 API Key 或在应用内另付费。Windows 版 Chrome/Edge 只需安装一次本地助手。",
-          "Connect your own ChatGPT plan to KISS Plan Translator without an API key or a separate app fee. Chrome/Edge on Windows requires a one-time helper install."
+          "纯浏览器实验版，无需本地助手，通过自己的 ChatGPT 账户授权请求翻译。",
+          "Browser-only experiment. No native helper; authorize your own ChatGPT account for translation."
         )}
       </Typography>
+      <Alert severity="warning">
+        {tr(
+          "未获官方支持的实验版：浏览器 DNR 替代本机回调监听，OAuth 凭据保存在本浏览器的加密 IndexedDB 中，不等于系统密钥库，仍不符合官方 browser storage 要求。不保证实际登录、后续可用性或账号风险，请知情选择。",
+          "Unsupported experiment: DNR replaces the local callback listener, and OAuth tokens are encrypted in this browser's IndexedDB, not an OS vault. This does not satisfy the official browser-storage guidance. Sign-in, continued availability and account safety are not guaranteed."
+        )}
+      </Alert>
       <Stack
         direction="row"
         spacing={2}
@@ -238,8 +244,8 @@ export default function ChatGPTPlan() {
         <Alert severity="warning">
           {errors[error.code || error.message]?.[index] ||
             tr(
-              "操作失败，请检查助手、网络或 ChatGPT 连接后重试。",
-              "The operation failed. Check the helper, network, or ChatGPT connection and retry."
+              "操作失败，请检查扩展、网络或 ChatGPT 连接。",
+              "The operation failed. Check the extension, network, or ChatGPT connection."
             )}{" "}
           <Box component="code" sx={{ overflowWrap: "anywhere" }}>
             {[
@@ -308,8 +314,8 @@ export default function ChatGPTPlan() {
                   />
                 }
                 label={tr(
-                  "我同意：选用此服务并发起翻译后，待译文本将发送到 OpenAI，并消耗当前 ChatGPT 套餐用量。已授权网页可随滚动翻译后续段落；已开启的剪贴板自动翻译只在使用扩展面板时生效。",
-                  "I agree to send text to OpenAI and use my ChatGPT plan when I start a translation with this service, including paragraphs loaded while scrolling and any clipboard auto-translation I enabled in the extension panel."
+                  "我了解上述实验风险并同意：选用此服务并发起翻译后，待译文本将发送到 OpenAI，并消耗当前 ChatGPT 套餐用量。已授权网页可随滚动翻译后续段落；已开启的剪贴板自动翻译只在使用扩展面板时生效。",
+                  "I understand the experimental risks and agree to send text to OpenAI and use my ChatGPT plan when I start a translation with this service, including paragraphs loaded while scrolling and any clipboard auto-translation I enabled in the extension panel."
                 )}
               />
               <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">

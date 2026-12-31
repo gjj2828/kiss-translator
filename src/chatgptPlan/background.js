@@ -1,7 +1,8 @@
+import { createBrowserPlan } from "./browser-service.mjs";
+import { installBrowserCallback } from "./oauth-callback.mjs";
 import {
   CHATGPT_PLAN_ENABLED,
   CHATGPT_PLAN_PORT,
-  CHATGPT_PLAN_HOST,
   CHATGPT_PLAN_MAX_CHARS,
   CHATGPT_PLAN_MAX_ITEMS,
   CHATGPT_PLAN_GRANT_TAB,
@@ -105,6 +106,7 @@ const pageURL = (raw) => {
   try {
     const url = new URL(raw);
     url.hash = "";
+    if (["auth.openai.com","api.openai.com","chatgpt.com","127.0.0.1"].includes(url.hostname)) return "";
     return allowedWebSchemes.has(url.protocol) ? url.href : "";
   } catch {
     return "";
@@ -148,53 +150,22 @@ export async function hasPlanTranslationGrant(
 }
 
 export function installChatGPTPlanRelay(runtime = globalThis.chrome?.runtime) {
-  if (!CHATGPT_PLAN_ENABLED || !runtime?.connectNative) return;
+  if (!CHATGPT_PLAN_ENABLED || !runtime?.onConnect) return;
   const chrome = globalThis.chrome;
-  let localProfile;
-  const profileID = () => {
-    if (!localProfile) {
-      // 仅浏览器本地保存随机配置标识，不同步账号或凭据；
-      // 共享一台 Windows 电脑的不同 Chrome/Edge 配置不会串用登录。
-      const key = "kiss_chatgpt_plan_local_profile";
-      localProfile = chrome.storage.local
-        .get(key)
-        .then(async (stored) => {
-          if (
-            typeof stored[key] === "string" &&
-            /^[a-f0-9]{32}$/.test(stored[key])
-          )
-            return stored[key];
-          const id = globalThis.crypto.randomUUID().replaceAll("-", "");
-          await chrome.storage.local.set({ [key]: id });
-          return id;
-        })
-        .catch((error) => {
-          localProfile = undefined;
-          throw error;
-        });
-    }
-    return localProfile;
-  };
+  const service = createBrowserPlan({open: installBrowserCallback(chrome)});
   runtime.onMessage.addListener((message, sender, respond) => {
     if (message?.action !== CHATGPT_PLAN_GRANT_TAB) return false;
     let trusted = false;
     try {
       const url = new URL(sender.url);
-      trusted =
-        sender.id === runtime.id &&
-        url.protocol === "chrome-extension:" &&
-        url.hostname === runtime.id &&
-        url.pathname === "/popup.html";
-    } catch {
-      // 不信任没有可验证来源的页面。
-    }
+      trusted = sender.id === runtime.id && url.protocol === "chrome-extension:" &&
+        url.hostname === runtime.id && url.pathname === "/popup.html";
+    } catch { /* 不信任无可验证来源的消息。 */ }
     if (!trusted) return false;
-    grantChatGPTPlanTab(message.args?.tabId, chrome).then(respond, () =>
-      respond(false)
-    );
+    grantChatGPTPlanTab(message.args?.tabId, chrome).then(respond, () => respond(false));
     return true;
   });
-  const clearTab = (tabId) => {
+  const clearTab = tabId => {
     chrome.storage.session.remove(grantKey(tabId)).catch(() => {});
   };
   chrome.tabs.onRemoved.addListener(clearTab);
@@ -202,97 +173,47 @@ export function installChatGPTPlanRelay(runtime = globalThis.chrome?.runtime) {
     if (change.status === "loading") clearTab(tabId);
   });
   const translations = new Set();
-  let controlInProgress = false;
-  runtime.onConnect.addListener((front) => {
-    if (front.name !== CHATGPT_PLAN_PORT) return;
-    let native;
-    let received = false;
-    let disconnected = false;
-    let release = () => {};
-    const finish = (message) => {
-      if (disconnected) return;
-      disconnected = true;
-      release();
-      // 先回收监听器再断开，避免与另一个请求的端口交叉清理。
-      if (native) {
-        native.onMessage.removeListener(onNative);
-        native.onDisconnect.removeListener(onNativeDisconnect);
-        native.disconnect();
-      }
-      if (message) {
-        try {
-          front.postMessage(message);
-        } catch {
-          // 页面被关闭，不必再向已断开的端口报告错误。
-        }
-      }
+  let changing = false;
+  runtime.onConnect.addListener(front => {
+    if(front.name !== CHATGPT_PLAN_PORT) return;
+    const controller = new AbortController();
+    let received = false, disconnected = false, release = () => {};
+    const close = () => {
+      if(disconnected) return;
+      disconnected = true; controller.abort(); release();
     };
-    const onNative = ({ result, error } = {}) => {
-      if (error) {
-        const filtered = {};
-        for (const key of [
-          "code",
-          "upstreamCode",
-          "requestId",
-          "parameter",
-          "bodyShape",
-        ]) {
-          if (typeof error[key] === "string" && safeTag.test(error[key]))
-            filtered[key] = error[key];
-        }
-        if (Number.isInteger(error.status)) filtered.status = error.status;
-        finish({ error: filtered });
-      } else {
-        finish({ result });
-      }
+    front.onDisconnect.addListener(close);
+    const send = message => {
+      if(disconnected) return;
+      try {front.postMessage(message);} catch { /* 页面已退出。 */ }
+      close();
     };
-    const onNativeDisconnect = () => {
-      // 读取 Chrome 的连接错误但不转发用户的本地路径。
-      void runtime.lastError;
-      finish({ error: { code: "HELPER_UNAVAILABLE" } });
-    };
-    front.onDisconnect.addListener(() => finish());
-    front.onMessage.addListener(async (raw) => {
-      if (received || disconnected) return;
+    const error = code => send({error:{code}});
+    front.onMessage.addListener(async raw => {
+      if(received || disconnected) return;
       received = true;
-      const message = sanitizeRequest(raw, front.sender, runtime);
-      if (!message) return finish({ error: { code: "INVALID_MESSAGE" } });
-      if (message.method === "translate") {
-        if (
-          !(await hasPlanTranslationGrant(front.sender, chrome).catch(
-            () => false
-          ))
-        )
-          return finish({ error: { code: "PLAN_PAGE_NOT_AUTHORIZED" } });
-        if (disconnected) return;
-        // KISS 本身批处理，再在工作进程边界限制全浏览器并发。
-        if (controlInProgress)
-          return finish({ error: { code: "ACCOUNT_CHANGING" } });
-        if (translations.size >= 8)
-          return finish({ error: { code: "TRANSLATION_BUSY" } });
-        translations.add(finish);
-        release = () => translations.delete(finish);
-      } else if (
-        ["login", "activate", "logout", "choose-model"].includes(message.method)
-      ) {
-        if (controlInProgress)
-          return finish({ error: { code: "ACCOUNT_CHANGING" } });
-        controlInProgress = true;
-        release = () => {
-          controlInProgress = false;
-        };
-        for (const cancel of translations)
-          cancel({ error: { code: "ACCOUNT_CHANGING" } });
+      const message = sanitizeRequest(raw,front.sender,runtime);
+      if(!message) return error("INVALID_MESSAGE");
+      if(message.method === "translate"){
+        if(!(await hasPlanTranslationGrant(front.sender,chrome).catch(()=>false))) return error("PLAN_PAGE_NOT_AUTHORIZED");
+        if(disconnected) return;
+        if(changing) return error("ACCOUNT_CHANGING");
+        if(translations.size >= 8) return error("TRANSLATION_BUSY");
+        translations.add(controller);
+        release=()=>translations.delete(controller);
+      }else if(["login","activate","logout","choose-model"].includes(message.method)){
+        if(changing) return error("ACCOUNT_CHANGING");
+        changing=true;
+        release=()=>{changing=false;};
+        for(const c of translations)c.abort();
       }
       try {
-        const profile = await profileID();
-        if (disconnected) return;
-        native = runtime.connectNative(CHATGPT_PLAN_HOST);
-        native.onMessage.addListener(onNative);
-        native.onDisconnect.addListener(onNativeDisconnect);
-        native.postMessage({ ...message, profile });
-      } catch {
-        finish({ error: { code: "HELPER_UNAVAILABLE" } });
+        const result=await service.dispatch(message.method,message.payload,controller.signal);
+        send({result});
+      } catch(e) {
+        // 仅传递本模块规范化错误，不转发响应正文、凭据、授权地址或堆栈。
+        const code=typeof e?.code==="string"&&safeTag.test(e.code)?e.code:"PLAN_BROWSER_ERROR";
+        error(code);
       }
     });
   });

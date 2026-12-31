@@ -4,7 +4,7 @@ import { CHATGPT_PLAN_ENABLED, CHATGPT_PLAN_PORT } from "./constants";
 const abortError = () =>
   new DOMException("Translation cancelled.", "AbortError");
 
-// 控制和翻译都经扩展专用连接。断开时原生进程会取消请求。
+// 控制和翻译都经扩展专用连接。断开时背景 worker 会取消请求。
 export function chatGPTPlanCall(
   method,
   payload = {},
@@ -32,7 +32,7 @@ export function chatGPTPlanCall(
         const { code, status, upstreamCode, requestId, parameter, bodyShape } =
           response.error;
         finish(
-          Object.assign(new Error(code || "HELPER_ERROR"), {
+          Object.assign(new Error(code || "PLAN_BROWSER_ERROR"), {
             code,
             status,
             upstreamCode,
@@ -44,13 +44,13 @@ export function chatGPTPlanCall(
       } else if (response && Object.hasOwn(response, "result")) {
         finish(null, response.result);
       } else {
-        finish(new Error("INVALID_HELPER_RESPONSE"));
+        finish(new Error("INVALID_PLAN_BROWSER_RESPONSE"));
       }
     };
     const onAbort = () => finish(abortError());
-    const onDisconnect = () => finish(new Error("HELPER_DISCONNECTED"));
+    const onDisconnect = () => finish(new Error("PLAN_BROWSER_DISCONNECTED"));
     const timer = setTimeout(
-      () => finish(new Error("HELPER_TIMEOUT")),
+      () => finish(new Error("PLAN_BROWSER_TIMEOUT")),
       method === "login" ? 255000 : 118000
     );
     port.onMessage.addListener(receive);
@@ -60,7 +60,7 @@ export function chatGPTPlanCall(
     try {
       port.postMessage({ method, payload });
     } catch {
-      finish(new Error("HELPER_DISCONNECTED"));
+      finish(new Error("PLAN_BROWSER_DISCONNECTED"));
     }
   });
 }

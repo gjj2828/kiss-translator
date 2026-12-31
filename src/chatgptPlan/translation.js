@@ -1,7 +1,7 @@
 import { chatGPTPlanCall } from "./transport";
 import { CHATGPT_USAGE_URL, CHATGPT_PLAN_ENABLED } from "./constants";
 
-/** 只有段落和语言可以跨越原生边界。网页 URL、提示词、端点和请求体均不转发。 */
+/** 只有段落和语言可以跨越扩展后台边界。网页 URL、提示词、端点和请求体均不转发。 */
 export async function* translateWithChatGPTPlan(
   texts,
   { fromLang, toLang, signal }

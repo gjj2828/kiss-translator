@@ -86,6 +86,11 @@ try {
     await $({ stdio: "inherit" })`react-app-rewired build`;
   }
 
+  if (!chatgptPlan) {
+    await fs.remove(inDest("chatgpt-plan-callback.html"));
+    await fs.remove(inDest("chatgpt-plan-callback.js"));
+  }
+
   // 3. 【后处理】 文件清理与移动
   console.log(chalk.gray(`Running post-build cleanups...`));
 
@@ -102,23 +107,25 @@ try {
     await fs.remove(inDest("manifest.thunderbird.json"));
 
     if (chatgptPlan) {
-      // Stable unpacked ID matches the helper's exact allowlist. This is only
-      // a public identifier, not a signing key or release authentication.
+      // 实验版独立公开扩展 ID，不与 Windows 助手版共用凭据/配置。
       const manifestPath = inDest("manifest.json");
       const manifest = await fs.readJson(manifestPath);
-      manifest.key = (
-        await fs.readFile(
-          "native/chatgpt-plan/extension-public-key.txt",
-          "utf8"
-        )
-      ).trim();
-      manifest.name = "KISS Plan Translator";
-      manifest.description =
-        "KISS Translator fork with optional ChatGPT plan translation on Windows.";
-      manifest.homepage_url = "https://github.com/gjj2828/kiss-translator";
-      manifest.permissions = [
-        ...new Set([...manifest.permissions, "nativeMessaging"]),
-      ];
+      manifest.key = (await fs.readFile("src/chatgptPlan/browser-public-key.txt", "utf8")).trim();
+      manifest.name = "KISS Plan Browser Preview";
+      manifest.description = "Unsupported experimental browser-only ChatGPT plan translation.";
+      manifest.homepage_url = "https://github.com/gjj2828/kiss-translator/tree/feature/chatgpt-plan-browser-live";
+      manifest.permissions = manifest.permissions.filter((permission) => permission !== "nativeMessaging");
+      manifest.web_accessible_resources.push({
+        resources: ["chatgpt-plan-callback.html"],
+        matches: ["https://auth.openai.com/*", "http://127.0.0.1/*"],
+      });
+      for (const script of manifest.content_scripts || []) {
+        script.exclude_matches = [...new Set([
+          ...(script.exclude_matches || []),
+          "https://auth.openai.com/*", "https://api.openai.com/*",
+          "https://chatgpt.com/*", "http://127.0.0.1/*",
+        ])];
+      }
       await fs.writeJson(manifestPath, manifest, { spaces: 2 });
     }
     if (target === "safari") {

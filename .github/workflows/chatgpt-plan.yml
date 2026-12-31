@@ -1,42 +1,14 @@
-name: ChatGPT Plan preview checks
-
+name: ChatGPT Plan Browser Preview (experimental)
 on:
   push:
-    branches: [feature/chatgpt-plan-native]
-  pull_request:
-    branches: [dev]
-    paths:
-      - "src/chatgptPlan/**"
-      - "native/chatgpt-plan/**"
-      - "src/views/Options/ChatGPTPlan.js"
-      - ".github/workflows/chatgpt-plan.yml"
-
+    branches: [feature/chatgpt-plan-browser-live]
+  workflow_dispatch:
 permissions:
   contents: read
-
 jobs:
-  native-tests:
-    strategy:
-      matrix:
-        os: [ubuntu-24.04, windows-latest]
-    runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        working-directory: native/chatgpt-plan
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: native/chatgpt-plan/go.mod
-          cache-dependency-path: native/chatgpt-plan/go.sum
-      - run: go test -v ./...
-      - run: go vet ./...
-      - if: runner.os == 'Windows'
-        run: go build -trimpath -ldflags="-s -w" -o "$env:RUNNER_TEMP/kiss-plan-host.exe" .
-  extension-tests:
+  checks:
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,8 +20,22 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - run: node --test src/chatgptPlan/tests/*.test.mjs
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: pnpm run test --watchAll=false --runInBand src/chatgptPlan src/libs/pageMessages.test.js
+      - run: pnpm run test --watchAll=false --runInBand src/chatgptPlan/background.test.js src/views/Options/ChatGPTPlan.test.js src/libs/pageMessages.test.js
+        env:
+          REACT_APP_CHATGPT_PLAN: "true"
+          REACT_APP_CLIENT: chrome
+          CI: "true"
       - run: pnpm build:chrome --lite --chatgpt-plan
         env:
           CI: "true"
+      - run: |
+          cp LICENSE docs/chatgpt-plan-browser.md build/chrome-lite-chatgpt-plan/
+          cd build/chrome-lite-chatgpt-plan
+          zip -qr ../../KISS-Plan-Browser-Preview-EXPERIMENTAL.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KISS-Plan-Browser-Preview-EXPERIMENTAL
+          path: KISS-Plan-Browser-Preview-EXPERIMENTAL.zip
+          if-no-files-found: error

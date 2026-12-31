@@ -859,7 +859,7 @@ const messageHandlers = {
  * 注册全局统一的 runtime.onMessage 消息通道监听器。
  */
 browser.runtime.onMessage.addListener(({ action, args }, sender) => {
-  if (action === CHATGPT_PLAN_GRANT_TAB) return undefined;
+  if (action === CHATGPT_PLAN_GRANT_TAB || action === "kiss:chatgpt-plan:oauth-callback") return undefined;
   return (async () => {
     if (action === LOG_ACTION) return diagnostics.handle(args, sender);
     const handler = messageHandlers[action];
