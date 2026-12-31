@@ -1,3 +1,4 @@
+import { CHATGPT_PLAN_TYPE } from "../chatgptPlan/constants";
 import {
   compileTerminology,
   EMPTY_TERMINOLOGY_TABLES,
@@ -728,6 +729,8 @@ const executeApiTranslate = async ({
     "translate"
   );
   const { apiType, apiSlug } = apiSetting;
+  // 模型和 ChatGPT 账户只在原生助手中切换，不能复用另一连接的译文缓存。
+  if (apiType === CHATGPT_PLAN_TYPE) useCache = false;
   const langMap = OPT_LANGS_TO_SPEC[apiType] || OPT_LANGS_SPEC_DEFAULT;
   const fromMap = OPT_LANGS_FROM_SPEC[apiType] || langMap;
   const from = fromMap.get(fromLang);

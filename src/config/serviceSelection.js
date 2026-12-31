@@ -5,6 +5,10 @@ import {
 } from "./apiConstants";
 import { isLocalAiClient } from "./client";
 import {
+  CHATGPT_PLAN_ENABLED,
+  CHATGPT_PLAN_TYPE,
+} from "../chatgptPlan/constants";
+import {
   PROVIDER_CAPABILITIES,
   supportsProviderCapability,
   supportedCapabilities,
@@ -21,6 +25,7 @@ export const CAPABILITIES = PROVIDER_CAPABILITIES;
 export function projectApiCapabilities(api) {
   if (
     !api ||
+    (api.apiType === CHATGPT_PLAN_TYPE && !CHATGPT_PLAN_ENABLED) ||
     (process.env.REACT_APP_LITE === "true" && api.apiType === OPT_TRANS_LOCALAI)
   )
     return {};

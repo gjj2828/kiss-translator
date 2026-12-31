@@ -1,3 +1,4 @@
+import { CHATGPT_PLAN_TYPE, CHATGPT_PLAN_NAME } from "../chatgptPlan/constants";
 import { normalizeApiThinkingSetting } from "../builtin-plugins/thinkingCapabilities";
 import {
   DEFAULT_HTTP_TIMEOUT,
@@ -438,6 +439,19 @@ const defaultApi = {
   region: "", // Azure 专用
   sortOrder: 0, // 排序权重，数值越小越靠前
   placetagFormat: "compact", // 占位符格式：compact(<a1>) 或 attribute(<a i=1>)
+};
+
+// 仅在用户连接 ChatGPT 并显式添加时创建实例；默认不会消耗订阅。
+export const CHATGPT_PLAN_PRESET = {
+  ...defaultApi,
+  apiType: CHATGPT_PLAN_TYPE,
+  apiName: CHATGPT_PLAN_NAME,
+  useBatchFetch: true,
+  useStream: false,
+  batchSize: 20,
+  batchLength: 8000,
+  batchConcurrency: 3,
+  fetchLimit: 3,
 };
 
 // Built-in presets remain available for explicit activation in settings.

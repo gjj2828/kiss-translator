@@ -1,4 +1,15 @@
-import { browser } from "./browser";
+import {
+  CHATGPT_PLAN_ENABLED,
+  CHATGPT_PLAN_GRANT_TAB,
+} from "../chatgptPlan/constants";
+import { grantChatGPTPlanTab } from "../chatgptPlan/background";
+import {
+  MSG_TRANS_TOGGLE,
+  MSG_TRANS_TOGGLE_ONLY,
+  MSG_OPEN_TRANBOX,
+  MSG_AREA_SELECT_TRANSLATE,
+} from "../config/msg";
+import { browser, getContext } from "./browser";
 
 const sendMessage = (tabId, message, options) => {
   const sendPromise = options
@@ -67,6 +78,22 @@ export const sendTabMsg = async (
 ) => {
   const tabId = targetTabId ?? (await getCurTabId());
   if (tabId == null) return;
+  if (
+    CHATGPT_PLAN_ENABLED &&
+    [
+      MSG_TRANS_TOGGLE,
+      MSG_TRANS_TOGGLE_ONLY,
+      MSG_OPEN_TRANBOX,
+      MSG_AREA_SELECT_TRANSLATE,
+    ].includes(action) &&
+    args?.enabled !== false
+  ) {
+    // 只接受扩展窗口中的动作；网页不能通过 KISS 的公开 DOM 消息获取授权。
+    if (getContext() === "popup")
+      await sendBgMsg(CHATGPT_PLAN_GRANT_TAB, { tabId }).catch(() => false);
+    if (getContext() === "background")
+      await grantChatGPTPlanTab(tabId).catch(() => false);
+  }
 
   const message = { action, args };
   if (expectedDocumentToken)

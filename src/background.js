@@ -1,3 +1,5 @@
+import { CHATGPT_PLAN_GRANT_TAB } from "./chatgptPlan/constants";
+import { installChatGPTPlanRelay } from "./chatgptPlan/background";
 import browser from "webextension-polyfill";
 import { captionCacheBackend } from "./subtitle/captionCacheBackground";
 import { MSG_YOUTUBE_CAPTION_CACHE } from "./config/msg";
@@ -856,15 +858,18 @@ const messageHandlers = {
 /**
  * 注册全局统一的 runtime.onMessage 消息通道监听器。
  */
-browser.runtime.onMessage.addListener(async ({ action, args }, sender) => {
-  if (action === LOG_ACTION) return diagnostics.handle(args, sender);
-  const handler = messageHandlers[action];
-  if (!handler) {
-    throw new Error(`Message action is unavailable: ${action}`);
-  }
+browser.runtime.onMessage.addListener(({ action, args }, sender) => {
+  if (action === CHATGPT_PLAN_GRANT_TAB) return undefined;
+  return (async () => {
+    if (action === LOG_ACTION) return diagnostics.handle(args, sender);
+    const handler = messageHandlers[action];
+    if (!handler) {
+      throw new Error(`Message action is unavailable: ${action}`);
+    }
 
-  // 执行对应的处理器并回传结果给发送方 (Content Script / Popup)
-  return handler(args, sender);
+    // 执行对应的处理器并回传结果给发送方 (Content Script / Popup)
+    return handler(args, sender);
+  })();
 });
 
 /**
@@ -998,6 +1003,7 @@ async function handleStreamFetch(port, args) {
  */
 installPluginOriginRules();
 installProviderRelay();
+installChatGPTPlanRelay();
 browser.runtime.onConnect.addListener((port) => {
   if (port.name === PORT_FETCH) handleFetchPort(port, fetchHandle);
   if (port.name === PORT_STREAM_FETCH) {

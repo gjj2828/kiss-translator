@@ -1,4 +1,9 @@
-import { DEFAULT_API_LIST, OPT_TRANS_BAIDU } from "../config/api";
+import {
+  CHATGPT_PLAN_PRESET,
+  DEFAULT_API_LIST,
+  OPT_TRANS_BAIDU,
+} from "../config/api";
+import { CHATGPT_PLAN_ENABLED } from "../chatgptPlan/constants";
 import { getBuiltinServiceDefinition } from "./definitions";
 import { validateBuiltinSettingChanges } from "./fields";
 import { resolveBuiltinCapabilities } from "./capabilities";
@@ -11,7 +16,10 @@ const builtinPresets = DEFAULT_API_LIST.some(
   : [...DEFAULT_API_LIST, { apiType: OPT_TRANS_BAIDU }];
 
 /** Compiled manifests; capability/field declarations are owned by native modules. */
-export const builtinPlugins = builtinPresets.map((preset) => ({
+export const builtinPlugins = [
+  ...builtinPresets,
+  ...(CHATGPT_PLAN_ENABLED ? [CHATGPT_PLAN_PRESET] : []),
+].map((preset) => ({
   apiVersion: 1,
   id: "builtin:" + preset.apiType,
   name: preset.apiType,

@@ -1,4 +1,9 @@
 import { builtinSettingFields } from "./fields";
+import {
+  CHATGPT_PLAN_ENABLED,
+  CHATGPT_PLAN_TYPE,
+  CHATGPT_PLAN_MAX_ITEMS,
+} from "../chatgptPlan/constants";
 
 // Explicit compiled contracts, independent of legacy vendor classification sets.
 // Reusing a text list here does not create a public capability hierarchy.
@@ -10,6 +15,14 @@ const textCapabilities = [
   "chat",
 ];
 const contracts = {
+  ...(CHATGPT_PLAN_ENABLED && {
+    [CHATGPT_PLAN_TYPE]: {
+      names: ["translate"],
+      batch: true,
+      stream: false,
+      usesMessages: false,
+    },
+  }),
   BuiltinAI: {
     names: ["translate", "summarize", "detectLanguage"],
     batch: false,
@@ -256,7 +269,12 @@ export const builtinServiceDefinitions = Object.fromEntries(
         contract.names.map((name) => {
           const descriptor = { handler: name, outputModes: ["complete"] };
           if (name === "translate")
-            descriptor.batch = { supported: contract.batch };
+            descriptor.batch = {
+              supported: contract.batch,
+              ...(id === CHATGPT_PLAN_TYPE && {
+                maxItems: CHATGPT_PLAN_MAX_ITEMS,
+              }),
+            };
           // Only these native handlers emit the standard streaming event contract.
           // Subtitle callback streaming remains a legacy scene side channel.
           if (contract.stream && ["translate", "dictionary"].includes(name))

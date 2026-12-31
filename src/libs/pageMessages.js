@@ -1,4 +1,8 @@
 import {
+  CHATGPT_PLAN_ENABLED,
+  CHATGPT_PLAN_TYPE,
+} from "../chatgptPlan/constants";
+import {
   GLOBAL_KEY,
   OPT_STYLE_ALL,
   MSG_TRANS_TOGGLE,
@@ -70,7 +74,7 @@ export function frameRulePatch(rule, setting, project = false) {
     if (name === "apiSlug") {
       valid &&=
         value === GLOBAL_KEY ||
-        setting.transApis?.some(
+        setting?.transApis?.some(
           (api) => api.apiSlug === value && !api.isDisabled
         );
     } else if (name === "textStyle") {
@@ -91,6 +95,17 @@ export function frameRulePatch(rule, setting, project = false) {
 
 // Never pass page-owned objects through to privileged action dispatch.
 export function readPageMessage(raw, isFrame, setting) {
+  // DOM CustomEvent/postMessage can be emitted by any visited site. They are not
+  // user authorization to run the ChatGPT-plan provider. True extension messages
+  // use a separate browser.runtime listener.
+  if (
+    CHATGPT_PLAN_ENABLED &&
+    setting.transApis?.some(
+      (api) => api.apiType === CHATGPT_PLAN_TYPE && !api.isDisabled
+    )
+  )
+    return;
+
   if (!isObject(raw)) return;
   const action = raw.action;
   if (!(isFrame ? frameActions : externalActions).has(action)) return;

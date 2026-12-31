@@ -1,3 +1,5 @@
+import { CHATGPT_PLAN_TYPE } from "../chatgptPlan/constants";
+import { translateWithChatGPTPlan } from "../chatgptPlan/translation";
 import {
   parseNativeDictionaryResponse as parseDictRes,
   parseNativeSummaryResponse,
@@ -1117,6 +1119,12 @@ export async function* handleNativeTranslate(
       docInfo,
       textFormat,
     });
+    return;
+  }
+
+  if (apiSetting.apiType === CHATGPT_PLAN_TYPE) {
+    // 不经过网络配置、历史消息、提示词或用户自定义请求钩子。
+    yield* translateWithChatGPTPlan(texts, { fromLang, toLang, signal });
     return;
   }
 

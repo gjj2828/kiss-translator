@@ -25,7 +25,11 @@ const lite = argv.lite === true;
 if (lite && !["chrome", "edge", "firefox"].includes(target)) {
   throw new Error("--lite is supported for Chrome, Edge and Firefox.");
 }
-const suffix = lite ? "-lite" : "";
+const chatgptPlan = argv["chatgpt-plan"] === true;
+if (chatgptPlan && !["chrome", "edge"].includes(target)) {
+  throw new Error("--chatgpt-plan is supported for Chrome and Edge only.");
+}
+const suffix = (lite ? "-lite" : "") + (chatgptPlan ? "-chatgpt-plan" : "");
 const targetDir = path.join(buildRoot, target + suffix);
 
 // 辅助：获取构建目录下的文件路径
@@ -62,6 +66,7 @@ try {
     process.env.BUILD_PATH = `./${targetDir}`;
     process.env.REACT_APP_CLIENT = clientEnv;
     process.env.REACT_APP_LITE = lite ? "true" : "false";
+    process.env.REACT_APP_CHATGPT_PLAN = chatgptPlan ? "true" : "false";
     process.env.REACT_APP_WEB_APP = target === "homepage" ? "homepage" : "";
     process.env.REACT_APP_FILE_BRIDGE_DEV =
       target === "edge-dev" ? "true" : "false";
@@ -96,6 +101,26 @@ try {
     await fs.remove(inDest("manifest.firefox.json"));
     await fs.remove(inDest("manifest.thunderbird.json"));
 
+    if (chatgptPlan) {
+      // Stable unpacked ID matches the helper's exact allowlist. This is only
+      // a public identifier, not a signing key or release authentication.
+      const manifestPath = inDest("manifest.json");
+      const manifest = await fs.readJson(manifestPath);
+      manifest.key = (
+        await fs.readFile(
+          "native/chatgpt-plan/extension-public-key.txt",
+          "utf8"
+        )
+      ).trim();
+      manifest.name = "KISS Plan Translator";
+      manifest.description =
+        "KISS Translator fork with optional ChatGPT plan translation on Windows.";
+      manifest.homepage_url = "https://github.com/gjj2828/kiss-translator";
+      manifest.permissions = [
+        ...new Set([...manifest.permissions, "nativeMessaging"]),
+      ];
+      await fs.writeJson(manifestPath, manifest, { spaces: 2 });
+    }
     if (target === "safari") {
       const manifestPath = inDest("manifest.json");
       const manifest = await fs.readJson(manifestPath);

@@ -1,0 +1,55 @@
+name: ChatGPT Plan preview checks
+
+on:
+  push:
+    branches: [feature/chatgpt-plan-native]
+  pull_request:
+    branches: [dev]
+    paths:
+      - "src/chatgptPlan/**"
+      - "native/chatgpt-plan/**"
+      - "src/views/Options/ChatGPTPlan.js"
+      - ".github/workflows/chatgpt-plan.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  native-tests:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: native/chatgpt-plan
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: native/chatgpt-plan/go.mod
+          cache-dependency-path: native/chatgpt-plan/go.sum
+      - run: go test -v ./...
+      - run: go vet ./...
+      - if: runner.os == 'Windows'
+        run: go build -trimpath -ldflags="-s -w" -o "$env:RUNNER_TEMP/kiss-plan-host.exe" .
+  extension-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.14.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm run test --watchAll=false --runInBand src/chatgptPlan src/libs/pageMessages.test.js
+      - run: pnpm build:chrome --lite --chatgpt-plan
+        env:
+          CI: "true"

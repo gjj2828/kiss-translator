@@ -1,4 +1,9 @@
 import TerminologySelect from "./TerminologySelect";
+import ChatGPTPlan from "./ChatGPTPlan";
+import {
+  CHATGPT_PLAN_ENABLED,
+  CHATGPT_PLAN_TYPE,
+} from "../../chatgptPlan/constants";
 import { localizeServiceName } from "../../providers/localization";
 import { useProviderI18n } from "../../hooks/ProviderI18n";
 import SensitiveTextField from "./SensitiveTextField";
@@ -171,6 +176,15 @@ const QWEN_MT_MODELS = [
 
 function ApiFields({ apiSlug, deleteApi, copyApi, onCollapse, onDirtyChange }) {
   const { api } = useApiItem(apiSlug);
+  const i18n = useI18n();
+  if (api?.apiType === CHATGPT_PLAN_TYPE)
+    return (
+      <Alert severity="info">
+        {i18n.language?.startsWith("zh")
+          ? "账号、模型和测试请在上方“ChatGPT 套餐翻译”中管理。此服务没有 API Key 或自定义端点。"
+          : "Manage the account, model and test in the ChatGPT plan section above. This service has no API key or custom endpoint."}
+      </Alert>
+    );
   if (api?.provider && api.provider.implementation.kind !== "native")
     return (
       <PluginInstanceFields
@@ -1949,7 +1963,8 @@ export default function Apis() {
       transApis
         .filter(
           (api) =>
-            process.env.REACT_APP_LITE !== "true" || api.apiType !== "LocalAI"
+            (CHATGPT_PLAN_ENABLED || api.apiType !== CHATGPT_PLAN_TYPE) &&
+            (process.env.REACT_APP_LITE !== "true" || api.apiType !== "LocalAI")
         )
         .map((api) => ({ api })),
     [transApis]
@@ -2278,6 +2293,8 @@ export default function Apis() {
             {i18n("goto_custom_api_example")}
           </Link>
         </Alert>
+
+        {CHATGPT_PLAN_ENABLED && <ChatGPTPlan />}
 
         <Box>
           <Stack
