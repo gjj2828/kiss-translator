@@ -1,3 +1,4 @@
+import { NATIVE_PROVIDER_ENABLED, isNativeProvider } from "../../providers/nativeMessage/protocol.mjs";
 import { normalizeTranboxFontSize } from "../../config/tranboxFont";
 import {
   useCallback,
@@ -171,8 +172,12 @@ export function Trantab({ isSeparate = false, isVisible = true }) {
   const [simpleStyle, setSimpleStyle] = useState(false);
   const i18n = useI18n();
   const { setting, updateChild } = useSetting();
+  // A pre-existing automatic clipboard setting must not spend a newly
+  // installed native provider's allowance. Manual typing/pasting still works.
+  const suppressNativeClipboard = NATIVE_PROVIDER_ENABLED &&
+    setting?.transApis?.some(api => isNativeProvider(api) && !api.isDisabled);
   const shouldReadClipboardInitially =
-    isAutoTranslateClipboardSupported &&
+    !suppressNativeClipboard && isAutoTranslateClipboardSupported &&
     (setting?.autoTranslateClipboard ?? false);
   const [autoTranslateClipboard, setAutoTranslateClipboard] = useState(
     setting?.autoTranslateClipboard ?? false
@@ -230,6 +235,13 @@ export function Trantab({ isSeparate = false, isVisible = true }) {
   }, []);
 
   const translateClipboard = useCallback(async () => {
+    if (suppressNativeClipboard) {
+      if (initialClipboardReadRef.current) {
+        initialClipboardReadRef.current = false;
+        setAutoFocusInput(true);
+      }
+      return;
+    }
     if (
       !isAutoTranslateClipboardSupported ||
       !autoTranslateClipboard ||
@@ -264,7 +276,7 @@ export function Trantab({ isSeparate = false, isVisible = true }) {
       }
       readingClipboardRef.current = false;
     }
-  }, [autoTranslateClipboard]);
+  }, [autoTranslateClipboard, suppressNativeClipboard]);
 
   useEffect(() => {
     translateClipboard();

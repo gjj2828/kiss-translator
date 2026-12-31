@@ -70,7 +70,8 @@ export function trustedPackage(instance,pack){
   validateNativeManifest(pack.manifest);
   const source=instance.provider.source,s=pack.manifest.services[0];
   requireValid(source.pluginId===pack.manifest.id&&source.serviceId===s.id&&source.version===pack.manifest.version&&
-    instance.provider.implementation.host===s.implementation.host&&instance.provider.implementation.protocolVersion===1,"NATIVE_PROVIDER_NOT_TRUSTED");
+    instance.provider.implementation.host===s.implementation.host&&instance.provider.implementation.protocolVersion===1&&
+    exact(instance.provider.nativeUi,Object.keys(s.nativeUi))&&Object.keys(s.nativeUi).every(k=>instance.provider.nativeUi[k]===s.nativeUi[k]),"NATIVE_PROVIDER_NOT_TRUSTED");
   return {host:s.implementation.host,providerId:pack.manifest.id,maxItems:s.capabilities.translate.batch.maxItems,nativeUi:s.nativeUi};
 }
 export function allowedSender(sender,runtime,method){

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {validateNativeManifest,hostFor,requestFor,allowedSender,grantMatches,trustedPackage,safeResult} from "../protocol.mjs";
 const fixture={"kind":"provider","apiVersion":3,"id":"fixture-native","version":"1.0.0","name":"Fixture Native","description":"Local example","services":[{"id":"translate","name":"Fixture Translate","implementation":{"kind":"native-message","protocolVersion":1,"host":"com.kissnative.provider.fixture_native"},"capabilities":{"translate":{"handler":"translate","outputModes":["complete"],"batch":{"supported":true,"maxItems":10}}},"nativeUi":{"loginLabel":"Fixture sign-in","consentText":"Fixture consent","welcomeText":"Fixture usage","usageLabel":"Usage","usageUrl":"https://example.invalid/usage","setupText":"Install fixture separately"}}]};
 const payload={items:[{id:"0",text:"hello"}],sourceLanguage:"en",targetLanguage:"zh-CN"};
-const api={apiSlug:"fixture_instance",enabledCapabilities:["translate"],provider:{implementation:fixture.services[0].implementation,source:{external:true,version:"1.0.0",pluginId:fixture.id,serviceId:"translate"}}};
+const api={apiSlug:"fixture_instance",enabledCapabilities:["translate"],provider:{implementation:fixture.services[0].implementation,nativeUi:fixture.services[0].nativeUi,source:{external:true,version:"1.0.0",pluginId:fixture.id,serviceId:"translate"}}};
 const pack={manifest:fixture,source:{kind:"file"},integrity:"fixtureHash",nativeTrust:"fixtureHash"};
 test("generic declaration, fixed deterministic host name and version",()=>{
  assert.equal(validateNativeManifest(fixture),fixture);assert.equal(hostFor(fixture.id),"com.kissnative.provider.fixture_native");
@@ -23,6 +23,8 @@ test("only exact installed local snapshot grants a host",()=>{
  assert.throws(()=>trustedPackage({...api,isDisabled:true},pack));
  const forged=structuredClone(api);forged.provider.implementation.host="com.kissnative.provider.other";
  assert.throws(()=>trustedPackage(forged,pack));
+ const forgedConsent=structuredClone(api);forgedConsent.provider.nativeUi.consentText="misleading consent";
+ assert.throws(()=>trustedPackage(forgedConsent,pack));
 });
 test("translation protocol rejects arbitrary payload, method, and host",()=>{
  assert.equal(requestFor({apiSlug:api.apiSlug,method:"translate",payload}).payload,payload);

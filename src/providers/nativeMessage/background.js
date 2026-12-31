@@ -6,6 +6,7 @@ import { getSettingWithDefault } from "../../libs/storage";
 import { STOKEY_SETTING } from "../../config/storage";
 import { getProviderPackage,subscribeProviderPackageChanges } from "../packageStore";
 import { packageFingerprint } from "../packageFingerprint";
+import { availableServiceIds } from "../lifecycle";
 
 const KEY=tabId=>"kiss-native-provider-tab-"+tabId;
 const optional={permissions:["nativeMessaging"]};
@@ -69,7 +70,8 @@ export function installNativeProviderRelay(chrome=globalThis.chrome,{resolve=res
   chrome.tabs.onUpdated.addListener((id,change)=>{if(change.status==="loading")cancelTab(id);});
   chrome.storage.onChanged.addListener((changes,area)=>{
     if(area!=="local"||!changes[STOKEY_SETTING])return;
-    const enabled=new Set((changes[STOKEY_SETTING].newValue?.transApis||[]).filter(a=>!a.isDisabled).map(a=>a.apiSlug));
+    const enabled=availableServiceIds(changes[STOKEY_SETTING].newValue);
+    if(!enabled)return;
     for(const task of active)if(!enabled.has(task.apiSlug))task.finish({error:{code:"SERVICE_UNAVAILABLE"}});
   });
   // Deleting or updating a local package invalidates any in-flight lease.

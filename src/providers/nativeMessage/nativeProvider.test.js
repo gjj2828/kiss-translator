@@ -1,4 +1,5 @@
 import { parseProviderJson } from "../package";
+import { STOKEY_SETTING } from "../../config/storage";
 import { createServiceInstance } from "../instances";
 import { installNativeProviderRelay, grantNativeTab } from "./background";
 import { trustedPackage, NATIVE_PROVIDER_PORT } from "./protocol.mjs";
@@ -49,6 +50,8 @@ test("local JSON becomes a normal external service, but port guards trust, tab a
   const allowed=front(web);allowed.onMessage.fire(request);await tick();
   expect(calls[0].host).toBe("com.kissnative.provider.fixture_native");
   expect(calls[0].message).toEqual({providerId:"fixture-native",protocolVersion:1,profile:"a".repeat(32),method:"translate",payload});
+  c.storage.onChanged.fire({[STOKEY_SETTING]:{newValue:JSON.stringify({transApis:[instance],uiLang:"en"})}},"local");
+  expect(allowed.postMessage).not.toHaveBeenCalled();
   calls[0].native.onMessage.fire({result:{items:[{id:"0",text:"fixture translation"}]}});await tick();
   expect(allowed.postMessage).toHaveBeenCalledWith({result:{items:[{id:"0",text:"fixture translation"}]}});
   const wrong=front(web);wrong.onMessage.fire({...request,method:"status",payload:{}});await tick();
