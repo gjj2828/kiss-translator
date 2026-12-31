@@ -135,7 +135,7 @@ func awaitCallback(ctx context.Context, listen net.Listener, state string, launc
 			}
 			received = true
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			_, _ = io.WriteString(w, "<!doctype html><html lang=en><meta charset=utf-8><title>KISS Plan Translator</title><h1>Return to KISS Plan Translator</h1><p>Sign-in response received. Check the extension’s settings for the result.</p>")
+			_, _ = io.WriteString(w, "<!doctype html><html lang=en><meta charset=utf-8><title>KISS ChatGPT Plan Provider</title><h1>Return to KISS ChatGPT Plan Provider</h1><p>Sign-in response received. Check the extension’s settings for the result.</p>")
 			if f, ok := w.(http.Flusher); ok {
 				f.Flush()
 			}

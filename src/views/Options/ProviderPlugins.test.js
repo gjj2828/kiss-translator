@@ -718,3 +718,25 @@ test("plugin metadata and controls follow UI language changes without rewriting 
   expect(installed.manifest.services[0].name).toBe("文本生成与翻译");
   expect(mockUpdateSetting).not.toHaveBeenCalled();
 });
+
+test("native provider import requires explicit confirmation and stores trust only locally", async () => {
+  const local = {
+    ...pack("1.0.0", "fixture-native"),
+    source: { kind: "file" },
+  };
+  local.manifest.services[0] = {
+    id: "translate", name: "Fixture", capabilities: { translate: { handler: "translate" } },
+    implementation: { kind: "native-message", protocolVersion: 1, host: "com.kissnative.provider.fixture_native" },
+    nativeUi: { setupText: "Install native fixture separately" },
+  };
+  readProviderFile.mockResolvedValue(local);
+  await render();
+  mockConfirm.mockResolvedValueOnce(false);
+  await choose("导入 JSON");
+  expect(saveProviderPackage).not.toHaveBeenCalled();
+  mockConfirm.mockResolvedValueOnce(true);
+  await choose("导入 JSON");
+  expect(saveProviderPackage).toHaveBeenCalledWith(expect.objectContaining({nativeTrust:"fingerprint"}));
+  const update=mockUpdateSetting.mock.calls[0][0](mockSetting);
+  expect(update.providerPlugins[0]).not.toHaveProperty("nativeTrust");
+});

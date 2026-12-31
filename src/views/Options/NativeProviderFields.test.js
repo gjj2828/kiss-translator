@@ -5,7 +5,7 @@ import { nativeProviderCall } from "../../providers/nativeMessage/transport";
 jest.mock("../../providers/nativeMessage/transport",()=>({nativeProviderCall:jest.fn()}));
 jest.mock("../../hooks/I18n",()=>({useI18n:()=> (key,fallback)=>fallback||key}));
 jest.mock("../../hooks/Confirm",()=>({useConfirm:()=>jest.fn(async()=>true)}));
-jest.mock("./QuickTranslationTest",()=>()=> <div>FIXTURE_TRANSLATION_TEST</div>);
+jest.mock("./QuickTranslationTest",()=>()=> "FIXTURE_TRANSLATION_TEST");
 test("native service controls perform explicit permission, consent, login, model selection and revoke",async()=>{
  const prior=globalThis.chrome;
  globalThis.chrome={permissions:{request:jest.fn(async()=>true)}};
