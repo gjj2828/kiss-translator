@@ -1,3 +1,5 @@
+import NativeProviderFields from "./NativeProviderFields";
+import { isNativeProvider } from "../../providers/nativeMessage/protocol.mjs";
 import TerminologySelect from "./TerminologySelect";
 import { localizeServiceName } from "../../providers/localization";
 import { useProviderI18n } from "../../hooks/ProviderI18n";
@@ -171,6 +173,8 @@ const QWEN_MT_MODELS = [
 
 function ApiFields({ apiSlug, deleteApi, copyApi, onCollapse, onDirtyChange }) {
   const { api } = useApiItem(apiSlug);
+  if (isNativeProvider(api))
+    return <NativeProviderFields key={apiSlug} api={api} deleteApi={deleteApi} onCollapse={onCollapse} />;
   if (api?.provider && api.provider.implementation.kind !== "native")
     return (
       <PluginInstanceFields

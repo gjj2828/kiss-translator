@@ -1,3 +1,4 @@
+import { nativeManifest, validateNativeManifest, NATIVE_PROVIDER_ENABLED } from "./nativeMessage/protocol.mjs";
 import { providerError } from "./capabilities";
 import { isFreeTier } from "./freeTier";
 import { validateDefaultPrompts } from "./defaultPrompts";
@@ -192,6 +193,11 @@ export function parseProviderJson(input) {
     throw providerError("INVALID_MANIFEST", "Unsupported or invalid manifest.");
   }
   assertPluginCompatibility(raw);
+  if (nativeManifest(raw)) {
+    if (!NATIVE_PROVIDER_ENABLED) throw providerError("NATIVE_PROVIDER_UNSUPPORTED", "Install the opt-in Native Provider host build.");
+    validateNativeManifest(raw);
+    return { manifest: JSON.parse(JSON.stringify(raw)), implementations: { [raw.services[0].id]: {} } };
+  }
 
   const icon = validateInlineIcon(raw.icon);
   const resources = validateInlineResources(raw.resources);

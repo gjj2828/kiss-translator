@@ -1,3 +1,5 @@
+import { GRANT_NATIVE_TAB } from "./providers/nativeMessage/protocol.mjs";
+import { grantNativeTab, installNativeProviderRelay } from "./providers/nativeMessage/background";
 import browser from "webextension-polyfill";
 import { captionCacheBackend } from "./subtitle/captionCacheBackground";
 import { MSG_YOUTUBE_CAPTION_CACHE } from "./config/msg";
@@ -718,6 +720,7 @@ const handleCaptionCache = captionCacheBackend(browser, async () => {
 const activeImageTasks = new Map();
 
 const messageHandlers = {
+  [GRANT_NATIVE_TAB]: (args, sender) => grantNativeTab(args, sender).catch(() => false),
   [MSG_YOUTUBE_CAPTION_CACHE]: handleCaptionCache,
   [MSG_GET_FRAME_ID]: (_args, sender) =>
     Number.isInteger(sender?.frameId) ? sender.frameId : undefined,
@@ -998,6 +1001,7 @@ async function handleStreamFetch(port, args) {
  */
 installPluginOriginRules();
 installProviderRelay();
+installNativeProviderRelay();
 browser.runtime.onConnect.addListener((port) => {
   if (port.name === PORT_FETCH) handleFetchPort(port, fetchHandle);
   if (port.name === PORT_STREAM_FETCH) {

@@ -1,3 +1,4 @@
+import { NATIVE_PROVIDER_ENABLED, GRANT_NATIVE_TAB, isNativeProvider } from "../../providers/nativeMessage/protocol.mjs";
 import { supportsTouch } from "../../libs/touchCapability";
 import TouchTranslateControl from "../../components/TouchTranslateControl";
 import { scriptFocus } from "../../hooks/focusModality";
@@ -563,6 +564,14 @@ export default function PopupCont({
       }));
       setTranslationBusy(enabled);
       try {
+        const api = resolveApiSelection(configuredApisRef.current, ruleRef.current?.apiSlug);
+        if (NATIVE_PROVIDER_ENABLED && !processActions) {
+          const tab = targetTab || (await getCurTab());
+          const granted = await sendBgMsg(GRANT_NATIVE_TAB, {
+            tabId: tab?.id, expectedURL: tab?.url, apiSlug: api?.apiSlug || "", enable: enabled && isNativeProvider(api),
+          }).catch(() => false);
+          if (enabled && isNativeProvider(api) && !granted) throw new Error("Native provider page grant was denied.");
+        }
         const response = await dispatchPageAction(MSG_TRANS_TOGGLE, {
           enabled,
         });
@@ -601,6 +610,8 @@ export default function PopupCont({
       dispatchPageAction,
       setRule,
       resetLater,
+      processActions,
+      targetTab,
     ]
   );
 

@@ -1,0 +1,84 @@
+name: Native Provider Core and independent provider
+on:
+  push:
+    branches: [feature/native-provider-plugins]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.14.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: node --test src/providers/nativeMessage/tests/*.test.mjs
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm run test --watchAll=false --runInBand src/providers/nativeMessage/nativeProvider.test.js src/views/Options/NativeProviderFields.test.js src/providers/package.test.js src/views/Options/AddServiceMenu.test.js src/views/Options/ProviderPlugins.test.js
+        env:
+          REACT_APP_NATIVE_PROVIDERS: "true"
+          REACT_APP_CLIENT: chrome
+          CI: "true"
+      - run: pnpm build:chrome --lite --native-providers
+        env:
+          CI: "true"
+      - run: |
+          cp LICENSE docs/native-provider-plugins.md build/chrome-lite-native-providers/
+          cd build/chrome-lite-native-providers
+          zip -qr ../../KISS-Native-Provider-Core.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KISS-Native-Provider-Core
+          path: KISS-Native-Provider-Core.zip
+          if-no-files-found: error
+  provider:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: examples/native-provider-plugins/chatgpt-plan/host/go.mod
+          cache-dependency-path: examples/native-provider-plugins/chatgpt-plan/host/go.sum
+      - name: Verify shared public origin
+        run: |
+          $a = Get-FileHash src/providers/nativeMessage/host-public-key.txt
+          $b = Get-FileHash examples/native-provider-plugins/chatgpt-plan/host/extension-public-key.txt
+          if ($a.Hash -ne $b.Hash) { throw "Core/provider key mismatch" }
+      - name: Test and build provider
+        working-directory: examples/native-provider-plugins/chatgpt-plan/host
+        run: |
+          go test -v ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go vet ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go build -trimpath -ldflags="-s -w" -o "../kiss-plan-host.exe" .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Actual Windows host install, stdio and uninstall smoke
+        run: python examples/native-provider-plugins/chatgpt-plan/host/windows-smoke.py examples/native-provider-plugins/chatgpt-plan/kiss-plan-host.exe
+      - name: Package independent provider
+        run: |
+          $src = "examples/native-provider-plugins/chatgpt-plan"
+          Copy-Item "$src/host/install.cmd", "$src/host/uninstall.cmd" "$src/"
+          Copy-Item LICENSE "$src/LICENSE"
+          $hash = (Get-FileHash "$src/kiss-plan-host.exe" -Algorithm SHA256).Hash.ToLower()
+          "$hash  kiss-plan-host.exe" | Set-Content "$src/SHA256SUMS.txt"
+          Compress-Archive -Path "$src/*" -DestinationPath ChatGPT-Plan-Provider-Windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChatGPT-Plan-Provider-Windows-x64
+          path: ChatGPT-Plan-Provider-Windows-x64.zip
+          if-no-files-found: error

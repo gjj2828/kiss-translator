@@ -1,3 +1,4 @@
+import { nativeManifest } from "../../providers/nativeMessage/protocol.mjs";
 import PluginDirectory from "./PluginDirectory";
 import {
   downloadOfficialPlugin,
@@ -304,6 +305,9 @@ export default function ProviderPlugins() {
     try {
       const pack = await read(controller.signal);
       pack.source ||= { kind: "file" };
+      const nativeMessage = nativeManifest(pack.manifest);
+      if (nativeMessage && pack.source.kind !== "file")
+        throw new Error("Native provider packages must be imported from an explicitly downloaded local JSON file.");
       pack.integrity = await packageFingerprint(pack);
       const local = packages.find((item) => item.id === pack.manifest.id);
       const index = setting.providerPlugins?.find(
@@ -361,6 +365,13 @@ export default function ProviderPlugins() {
                   preview={previewPackageUpdate(local || previous, pack)}
                 />
               )}
+              {nativeMessage && (
+                <Alert severity="warning">
+                  {i18n("native_provider_trust", "此插件需要独立安装本机程序。请确认来源后才授权本机 host；它拥有当前操作系统用户权限。")}<br />
+                  <strong>{pack.manifest.services[0].implementation.host}</strong>
+                  <br />{pack.manifest.services[0].nativeUi.setupText}
+                </Alert>
+              )}
               <PluginNetworkDetails summary={summary} />
               <Typography variant="caption" color="text.secondary">
                 {i18n("plugin_existing_service_snapshots_retained")}
@@ -371,6 +382,9 @@ export default function ProviderPlugins() {
         }))
       )
         return;
+      // Trust is local in the package DB; it is intentionally absent from
+      // the synced plugin index and per-service snapshot.
+      if (nativeMessage) pack.nativeTrust = pack.integrity;
       await saveProviderPackage(pack);
       await updateSetting((prev) => ({
         ...prev,

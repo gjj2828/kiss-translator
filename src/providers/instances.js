@@ -1,3 +1,4 @@
+import { NATIVE_PROVIDER_KIND, NATIVE_PROVIDER_ENABLED, validateNativeManifest } from "./nativeMessage/protocol.mjs";
 import {
   PROVIDER_CAPABILITIES,
   providerError,
@@ -174,11 +175,16 @@ export function createServiceInstance(
   }
   assertPluginCompatibility(manifest);
   const service = manifest.services.find((item) => item.id === serviceId);
-  if (!service || service.implementation?.kind !== "declarative") {
+  if (!service || !["declarative", NATIVE_PROVIDER_KIND].includes(service.implementation?.kind)) {
     throw providerError(
       "INVALID_MANIFEST",
       "External service implementation must be declarative."
     );
+  }
+  const nativeMessage = service.implementation.kind === NATIVE_PROVIDER_KIND;
+  if (nativeMessage) {
+    if (!NATIVE_PROVIDER_ENABLED) throw providerError("NATIVE_PROVIDER_UNSUPPORTED", "Install the opt-in Native Provider host build.");
+    validateNativeManifest(manifest);
   }
   const capabilities = copy(service.capabilities);
   validateDefaultPrompts(service);
@@ -194,6 +200,7 @@ export function createServiceInstance(
     name: service.name,
     ...(service.nameI18n && { nameI18n: copy(service.nameI18n) }),
     implementation: copy(service.implementation),
+    ...(nativeMessage && { nativeUi: copy(service.nativeUi) }),
     capabilities,
     settings: fields,
     ...(service.defaultPrompts && {
@@ -218,7 +225,7 @@ export function createServiceInstance(
       external: true,
     },
   };
-  provider.rules = copy(implementation);
+  provider.rules = copy(nativeMessage ? {} : implementation);
   const candidate = {
     provider,
     pluginConfig: {

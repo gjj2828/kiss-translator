@@ -1,0 +1,39 @@
+{
+  "kind": "provider",
+  "apiVersion": 3,
+  "id": "chatgpt-plan",
+  "version": "1.0.0",
+  "name": "ChatGPT Plan Provider",
+  "description": "本地 ChatGPT 套餐翻译 provider：使用 OpenAI OSS Sign in with ChatGPT 和 Windows DPAPI；不是通用 API 代理。",
+  "services": [
+    {
+      "id": "translation",
+      "name": "ChatGPT 套餐翻译",
+      "implementation": {
+        "kind": "native-message",
+        "protocolVersion": 1,
+        "host": "com.kissnative.provider.chatgpt_plan"
+      },
+      "capabilities": {
+        "translate": {
+          "handler": "translate",
+          "outputModes": [
+            "complete"
+          ],
+          "batch": {
+            "supported": true,
+            "maxItems": 100
+          }
+        }
+      },
+      "nativeUi": {
+        "loginLabel": "Continue with ChatGPT",
+        "consentText": "我同意使用自己的 ChatGPT 套餐；仅主动发起翻译的文本会发送到 OpenAI，消耗当前共享套餐额度。网页后续段落限于已授权页面。",
+        "welcomeText": "此服务与 ChatGPT 共享账户额度，不提供额外用量，也不将订阅转换为通用 API。",
+        "usageLabel": "管理 ChatGPT 用量",
+        "usageUrl": "https://chatgpt.com/settings/usage",
+        "setupText": "单独安装本 provider 的 Windows x64 host（插件 ZIP 中 install.cmd）；无需运行 npm、无需常驻服务。请先确认插件来源和签名/校验值。"
+      }
+    }
+  ]
+}

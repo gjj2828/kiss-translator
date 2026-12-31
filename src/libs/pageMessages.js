@@ -1,3 +1,4 @@
+import { NATIVE_PROVIDER_ENABLED, isNativeProvider } from "../providers/nativeMessage/protocol.mjs";
 import {
   GLOBAL_KEY,
   OPT_STYLE_ALL,
@@ -91,6 +92,8 @@ export function frameRulePatch(rule, setting, project = false) {
 
 // Never pass page-owned objects through to privileged action dispatch.
 export function readPageMessage(raw, isFrame, setting) {
+  // DOM messages are page-controlled and cannot trigger paid local providers.
+  if (NATIVE_PROVIDER_ENABLED && setting?.transApis?.some(api => isNativeProvider(api) && !api.isDisabled)) return;
   if (!isObject(raw)) return;
   const action = raw.action;
   if (!(isFrame ? frameActions : externalActions).has(action)) return;
