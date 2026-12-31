@@ -1,0 +1,1 @@
+export async function send(op,values={}){const response=await chrome.runtime.sendMessage({op,...values});if(!response?.ok)throw new Error(response?.error||"Synthetic worker unavailable");return response.data;}

@@ -1,0 +1,7 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KISS 纯浏览器合成实验</title><link rel="stylesheet" href="style.css"></head><body>
+<h1>KISS · 纯浏览器 OAuth 实验</h1><p class="warning"><strong>模拟版，不能登录真实 ChatGPT。</strong> 不发 API 请求、不消耗套餐、不读取网页、不需要本地助手。使用合成授权码和签名令牌检测浏览器回调。</p>
+<section><h2>1. 模拟登录与账户</h2><label for="account">合成账号</label><select id="account"><option>demo-personal</option><option>demo-workspace</option></select><br>
+<button id="sign-in" disabled>模拟授权</button><button id="cancel" disabled>取消授权</button><button id="sign-out" disabled>模拟退出</button><button id="refresh">刷新状态</button>
+<output id="status" role="status"></output><pre id="details"></pre></section>
+<section><h2>2. 模拟翻译</h2><p>仅对 3 条固定短句查表，验证授权与退出控制；不是 AI 翻译。</p><label for="phrase">合成输入</label><select id="phrase"><option>Hello, world!</option><option>The browser is ready.</option><option>This is a synthetic test.</option></select><button id="translate" disabled>运行模拟翻译</button><output id="result" role="status"></output></section>
+<p>扩展 worker 休眠、重载、浏览器退出都会丢失合成内存会话。不支持真实账号、授权码或 token 导入。</p><script type="module" src="index.mjs"></script></body></html>
